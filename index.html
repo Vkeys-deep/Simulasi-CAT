@@ -52,6 +52,7 @@ summary .mu{font-weight:500;font-size:12.5px;color:var(--mu)}details.card[open]>
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const DEFAULT_API='https://script.google.com/macros/s/AKfycbyigUxJBBHx9BiDpgD4F9NgWxs8-Lr8sd4b5jkVkjIx77d4lC-FQ6qi2Jp6iGu7XwJY/exec';/* tempel URL Web App Apps Script di sini SEKALI, lalu cukup isi API key + link Doc di web */
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 const DEMO=`#TWK
 Pancasila sebagai dasar negara tercantum dalam ...
@@ -117,6 +118,7 @@ function parse(text,src){const out=[];let cat='TWK';
   if(q.soal&&Object.keys(q.opt).length>1&&(q.jawab||q.skor)){if(!q.jawab&&q.skor)q.jawab=Object.keys(q.skor).sort((a,b)=>q.skor[b]-q.skor[a])[0];out.push(q)}});
  return out}
 const DEF={mode:'SKD',order:'cat',validate:'end',durs:{SKD:100,TWK:27,TIU:32,TKP:41,SKB:90},n:{TWK:30,TIU:35,TKP:45,SKB:90},pg:{TWK:65,TIU:80,TKP:156,SKB:0},target:400,api:'',key:'',docs:[],paste:''};
+const API=()=>(cfg.api||DEFAULT_API).trim(),KEY=()=>(cfg.key||'').trim();
 let cfg=Object.assign({},DEF,LS('cfg')||{}),bank=LS('bank')||parse(DEMO,'Contoh'),E=null,view='home',msg='',tick;
 const save=()=>LS('cfg',cfg),shuf=a=>{a=[...a];for(let i=a.length;i>1;i--){const j=Math.random()*i|0;[a[i-1],a[j]]=[a[j],a[i-1]]}return a};
 const pts=(q,a)=>!a?0:q.skor?(q.skor[a]||0):a===q.jawab?5:(q.cat==='TKP'?1:0);
@@ -126,7 +128,7 @@ function build(){const p=cats().map(c=>{let x=bank.filter(q=>q.cat===c);if(cfg.o
 const mmss=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 
 /* ---------- HOME ---------- */
-let op={gear:0,api:!cfg.api};
+let op={gear:0,api:0};
 function home(){const h=LS('hist')||[],cnt=c=>bank.filter(q=>q.cat===c).length,grp=cfg.mode==='SKB'?'SKB':'SKD',cs=cats();
 const b=(on,js,t)=>`<button class="${on?'on':''}" onclick="${js}">${t}</button>`;
 const seg=(k,opts)=>`<div class="seg">${opts.map(([v,t])=>b(cfg[k]===v,`cfg.${k}='${v}';save();draw()`,t)).join('')}</div>`;
@@ -147,16 +149,16 @@ ${grp==='SKD'?`<label>Materi</label><div class="seg">${[['SKD','Semua (TWK+TIU+T
 <div><div class="card"><h2>Bank soal</h2><div class="msg" style="margin:-8px 0 10px">${bank.length} soal: TWK ${cnt('TWK')} · TIU ${cnt('TIU')} · TKP ${cnt('TKP')} · SKB ${cnt('SKB')}</div>
 <label>Link share Google Doc (tambah beberapa untuk multi bank soal)</label>
 ${cfg.docs.map((d,i)=>`<div class="doc"><input value="${esc(d.label)}" placeholder="Nama" onchange="cfg.docs[${i}].label=this.value;save()"><input value="${esc(d.url)}" placeholder="Link Doc" onchange="cfg.docs[${i}].url=this.value;save()"><button onclick="cfg.docs.splice(${i},1);save();draw()">✕</button></div>`).join('')}
+<label>API Key</label><input type="password" value="${esc(cfg.key)}" placeholder="sama dengan API_KEY di Code.gs" onchange="cfg.key=this.value.trim();save()">
 <div class="ft" style="margin-top:8px;padding-top:0;border:0"><button onclick="cfg.docs.push({label:'Doc ${cfg.docs.length+1}',url:''});save();draw()">+ Tambah Doc</button><button class="pri" onclick="sync()">Muat bank soal</button><button class="gh" onclick="bank=parse(DEMO,'Contoh');LS('bank',bank);draw()">Soal contoh</button></div>
 <div class="msg ${msg.startsWith('Gagal')?'e':''}">${esc(msg)}</div>
-<details class="sub" ${op.api?'open':''} ontoggle="op.api=this.open"><summary>Koneksi Apps Script &amp; tempel teks</summary>
-<label>URL Web App Apps Script</label><input value="${esc(cfg.api)}" placeholder="https://script.google.com/macros/s/.../exec" onchange="cfg.api=this.value.trim();save()">
-<label>API Key (sama dengan API_KEY di Code.gs)</label><input type="password" value="${esc(cfg.key)}" onchange="cfg.key=this.value;save()">
+<details class="sub" ${op.api?'open':''} ontoggle="op.api=this.open"><summary>Lanjutan <span class="mu">${API()?'URL Apps Script terpasang':'URL Apps Script belum diatur'}</span></summary>
+<label>URL Web App Apps Script (cukup sekali; kosongkan untuk memakai DEFAULT_API di kode)</label><input value="${esc(cfg.api)}" placeholder="${esc(DEFAULT_API)||'https://script.google.com/macros/s/.../exec'}" onchange="cfg.api=this.value.trim();save();draw()"><button class="gh" style="margin-top:6px" onclick="cfg.api='';save();draw()">Kembalikan default</button>
 <label>Tempel teks soal langsung (format sama dengan Doc)</label><textarea placeholder="#TWK&#10;Soal...&#10;A. ...&#10;Jawaban: A" onchange="cfg.paste=this.value;save()">${esc(cfg.paste)}</textarea></details></div>
 <div class="card"><h2>Riwayat terakhir</h2>${h.length?`<table>${h.slice(0,6).map(r=>`<tr><td>${esc(r.tgl)}</td><td>${esc(r.mode)}</td><td><b>${r.skor}</b>/${r.maks}</td><td><span class="pill ${r.lulus?'ok':'no'}">${r.lulus?'Lulus PG':'Belum PG'}</span></td></tr>`).join('')}</table>`:'<div class="msg">Belum ada riwayat. Mulai tes pertama kamu.</div>'}</div></div></div></div>`}
 async function sync(){msg='Memuat...';draw();try{let qs=[];if(cfg.paste.trim())qs.push(...parse(cfg.paste,'Tempel'));
- const ds=cfg.docs.filter(d=>d.url.trim());if(ds.length&&!cfg.api)throw new Error('isi URL Apps Script dulu');
- for(const d of ds){const id=(d.url.match(/\/d\/([\w-]+)/)||[,d.url.trim()])[1];const r=await fetch(`${cfg.api}?action=doc&id=${id}&key=${encodeURIComponent(cfg.key)}`).then(r=>r.json());if(!r.ok)throw new Error(r.error||'ditolak');qs.push(...parse(r.text,d.label))}
+ const ds=cfg.docs.filter(d=>d.url.trim());if(ds.length&&!API())throw new Error('URL Apps Script belum diatur (isi DEFAULT_API di index.html atau buka Lanjutan)');if(ds.length&&!KEY())throw new Error('API key belum diisi');
+ for(const d of ds){const id=(d.url.match(/\/d\/([\w-]+)/)||[,d.url.trim()])[1];const r=await fetch(`${API()}?action=doc&id=${id}&key=${encodeURIComponent(KEY())}`).then(r=>r.json());if(!r.ok)throw new Error(r.error||'ditolak');qs.push(...parse(r.text,d.label))}
  if(!qs.length)throw new Error('tidak ada soal valid ditemukan, cek format');bank=qs;LS('bank',qs);msg=`Berhasil memuat ${qs.length} soal.`}catch(e){msg='Gagal: '+e.message}draw()}
 
 /* ---------- UJIAN ---------- */
@@ -190,7 +192,7 @@ function finish(){if(E.done)return;E.done=1;clearInterval(tick);const R={};cats(
  E.R=R;E.skor=skor;E.maks=maks;E.lulus=lulus;view='res';
  const rec={tgl:new Date().toLocaleString('id-ID'),mode:cfg.mode,skor,maks,lulus,detail:Object.fromEntries(Object.entries(R).map(([c,r])=>[c,r.s]))};
  const h=LS('hist')||[];h.unshift(rec);LS('hist',h.slice(0,50));
- if(cfg.api)fetch(cfg.api,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'save',key:cfg.key,...rec,detail:JSON.stringify(rec.detail)})}).catch(()=>{});
+ if(API()&&KEY())fetch(API(),{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'save',key:KEY(),...rec,detail:JSON.stringify(rec.detail)})}).catch(()=>{});
  draw()}
 let flt='all';
 function result(){const{R,skor,maks,lulus}=E,used=cfg.durs[cfg.mode]*60-Math.max(E.t,0);
