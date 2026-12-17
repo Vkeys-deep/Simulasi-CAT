@@ -49,6 +49,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 8px;b
 summary{cursor:pointer;font-weight:700;list-style:none;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}summary::-webkit-details-marker{display:none}
 summary .mu{font-weight:500;font-size:12.5px;color:var(--mu)}details.card[open]>summary{padding-bottom:2px}details.sub{margin-top:14px;padding-top:12px;border-top:1px solid var(--ln)}
 .gr{display:grid;grid-template-columns:54px 1fr 1fr;gap:8px;align-items:end;margin-bottom:4px}.gr b{padding-bottom:9px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bigs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}@media(max-width:700px){.bigs{grid-template-columns:1fr}}
+.bigbox{display:block;text-align:left;padding:28px 26px;border-radius:18px;border:2px solid var(--ln);background:var(--card)}.bigbox h2{margin:0;font-size:34px;font-weight:800;letter-spacing:-.5px}.bigbox p{margin:6px 0 14px;color:var(--mu);font-weight:500}.bigbox span{font-size:13px;font-weight:700;color:var(--pr)}
+.bigbox:hover{border-color:var(--pr)}.bigbox.sel{border-color:var(--pr);background:linear-gradient(135deg,color-mix(in srgb,var(--pr) 16%,var(--card)),var(--card))}
+.panel .seg button{white-space:normal}.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.ph h2{margin:0}.hint{font-size:12.5px;color:var(--mu);margin-top:6px}
+.sect{margin-top:18px;padding-top:14px;border-top:1px solid var(--ln)}.sect h3{margin:0 0 8px;font-size:14px}
+.ico{background:rgba(255,255,255,.18);color:#fff;border-color:rgba(255,255,255,.35)}
+.ov{position:fixed;inset:0;background:rgba(5,8,20,.6);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px;z-index:50}.mo{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:20px}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -128,41 +135,46 @@ function build(){const p=cats().map(c=>{let x=bank.filter(q=>q.cat===c);if(cfg.o
 const mmss=s=>String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 
 /* ---------- HOME ---------- */
-let op={gear:0,api:0};
-function home(){const h=LS('hist')||[],cnt=c=>bank.filter(q=>q.cat===c).length,grp=cfg.mode==='SKB'?'SKB':'SKD',cs=cats();
+let op={sel:null,modal:0,test:''};
+function pickGrp(g){op.sel=g;if(g==='SKB')cfg.mode='SKB';else if(cfg.mode==='SKB')cfg.mode='SKD';save();draw()}
+function home(){const grp=op.sel,cnt=c=>bank.filter(q=>q.cat===c).length,cs=cats();
 const b=(on,js,t)=>`<button class="${on?'on':''}" onclick="${js}">${t}</button>`;
 const seg=(k,opts)=>`<div class="seg">${opts.map(([v,t])=>b(cfg[k]===v,`cfg.${k}='${v}';save();draw()`,t)).join('')}</div>`;
 const gr=c=>`<div class="gr"><b>${c}</b><div><label>Jumlah soal</label><input type="number" min="0" value="${cfg.n[c]}" onchange="cfg.n['${c}']=+this.value;save()"></div><div><label>Passing grade</label><input type="number" min="0" value="${cfg.pg[c]}" onchange="cfg.pg['${c}']=+this.value;save()"></div></div>`;
-const ring=cfg.mode==='SKD'?'SKD lengkap':cfg.mode;
-return `<div class="hd"><div><h1>Simulasi CAT CPNS 2026</h1><small>Bank soal dari Google Doc · skor tersimpan di browser</small></div><div class="sp"></div><button class="pri big" onclick="start()">Mulai Tes</button></div>
-<div class="wrap"><div class="g2"><div>
-<div class="card"><h2>Jenis tes</h2>
-<div class="seg">${b(grp==='SKD',"cfg.mode=cfg.mode==='SKB'?'SKD':cfg.mode;save();draw()",'SKD')}${b(grp==='SKB',"cfg.mode='SKB';save();draw()",'SKB')}</div>
-${grp==='SKD'?`<label>Materi</label><div class="seg">${[['SKD','Semua (TWK+TIU+TKP)'],['TWK','TWK'],['TIU','TIU'],['TKP','TKP']].map(([v,t])=>b(cfg.mode===v,`cfg.mode='${v}';save();draw()`,t)).join('')}</div>`:''}
-<label>Susunan soal</label>${seg('order',[['cat','Acak per kategori (urut TWK→TIU→TKP)'],['random','Acak campur'],['bank','Urut bank soal']])}
-<label>Mode validasi</label>${seg('validate',[['live','Per klik: kunci + pembahasan langsung'],['end','Akhir sesi saja']])}</div>
-<details class="card" ${op.gear?'open':''} ontoggle="op.gear=this.open"><summary>⚙ Pengaturan angka <span class="mu">${ring} · ${cfg.durs[cfg.mode]} menit · target ${cfg.target}</span></summary>
-<div style="margin-top:12px">${cs.map(gr).join('')}
+const big=(g,t,sub,meta)=>`<button class="bigbox ${grp===g?'sel':''}" onclick="pickGrp('${g}')"><h2>${t}</h2><p>${sub}</p><span>${meta}</span></button>`;
+const hO={cat:'Soal diacak, tetapi blok tetap berurutan TWK → TIU → TKP.',random:'Semua kategori dicampur dan diacak.',bank:'Urutan sesuai bank soal, tanpa diacak.'},hV={live:'Kunci, pembahasan, dan penjelasan opsi muncul langsung setelah memilih (jawaban terkunci).',end:'Kunci dan pembahasan baru muncul di akhir sesi.'};
+const panel=!grp?'':`<div class="card panel"><div class="ph"><h2>Atur tes ${grp}</h2><button class="gh" onclick="op.sel=null;draw()">Tutup</button></div>
+${grp==='SKD'?`<label>Materi</label><div class="seg">${[['SKD','Semua'],['TWK','TWK'],['TIU','TIU'],['TKP','TKP']].map(([v,t])=>b(cfg.mode===v,`cfg.mode='${v}';save();draw()`,t)).join('')}</div>`:''}
+<label>Susunan soal</label>${seg('order',grp==='SKD'&&cfg.mode==='SKD'?[['cat','Acak per kategori'],['random','Acak campur'],['bank','Urut bank']]:[['cat','Acak'],['bank','Urut bank']])}<div class="hint">${hO[cfg.mode==='SKD'?cfg.order:(cfg.order==='bank'?'bank':'random')]}</div>
+<label>Mode validasi</label>${seg('validate',[['live','Per klik'],['end','Akhir sesi']])}<div class="hint">${hV[cfg.validate]}</div>
+<div class="sect"><h3>⚙ Pengaturan angka</h3>${cs.map(gr).join('')}
 <div class="row2"><div><label>Durasi (menit)</label><input type="number" min="1" value="${cfg.durs[cfg.mode]}" onchange="cfg.durs[cfg.mode]=+this.value;save()"></div>
 <div><label>Target skor${cfg.mode==='SKD'?' (maks 550)':''}</label><input type="number" min="0" value="${cfg.target}" onchange="cfg.target=+this.value;save()"></div></div>
-<div class="msg">PG bawaan SKD (65 / 80 / 156) mengacu pada ketentuan terakhir yang saya ketahui. Cocokkan dengan pengumuman resmi 2026. Untuk SKB isi sesuai instansi.</div></div></details></div>
-<div><div class="card"><h2>Bank soal</h2><div class="msg" style="margin:-8px 0 10px">${bank.length} soal: TWK ${cnt('TWK')} · TIU ${cnt('TIU')} · TKP ${cnt('TKP')} · SKB ${cnt('SKB')}</div>
-<label>Link share Google Doc (tambah beberapa untuk multi bank soal)</label>
-${cfg.docs.map((d,i)=>`<div class="doc"><input value="${esc(d.label)}" placeholder="Nama" onchange="cfg.docs[${i}].label=this.value;save()"><input value="${esc(d.url)}" placeholder="Link Doc" onchange="cfg.docs[${i}].url=this.value;save()"><button onclick="cfg.docs.splice(${i},1);save();draw()">✕</button></div>`).join('')}
-<label>API Key</label><input type="password" value="${esc(cfg.key)}" placeholder="sama dengan API_KEY di Code.gs" onchange="cfg.key=this.value.trim();save()">
-<div class="ft" style="margin-top:8px;padding-top:0;border:0"><button onclick="cfg.docs.push({label:'Doc ${cfg.docs.length+1}',url:''});save();draw()">+ Tambah Doc</button><button class="pri" onclick="sync()">Muat bank soal</button><button class="gh" onclick="bank=parse(DEMO,'Contoh');LS('bank',bank);draw()">Soal contoh</button></div>
-<div class="msg ${msg.startsWith('Gagal')?'e':''}">${esc(msg)}</div>
-<details class="sub" ${op.api?'open':''} ontoggle="op.api=this.open"><summary>Lanjutan <span class="mu">${API()?'URL Apps Script terpasang':'URL Apps Script belum diatur'}</span></summary>
-<label>URL Web App Apps Script (cukup sekali; kosongkan untuk memakai DEFAULT_API di kode)</label><input value="${esc(cfg.api)}" placeholder="${esc(DEFAULT_API)||'https://script.google.com/macros/s/.../exec'}" onchange="cfg.api=this.value.trim();save();draw()"><button class="gh" style="margin-top:6px" onclick="cfg.api='';save();draw()">Kembalikan default</button>
-<label>Tempel teks soal langsung (format sama dengan Doc)</label><textarea placeholder="#TWK&#10;Soal...&#10;A. ...&#10;Jawaban: A" onchange="cfg.paste=this.value;save()">${esc(cfg.paste)}</textarea></details></div>
-<div class="card"><h2>Riwayat terakhir</h2>${h.length?`<table>${h.slice(0,6).map(r=>`<tr><td>${esc(r.tgl)}</td><td>${esc(r.mode)}</td><td><b>${r.skor}</b>/${r.maks}</td><td><span class="pill ${r.lulus?'ok':'no'}">${r.lulus?'Lulus PG':'Belum PG'}</span></td></tr>`).join('')}</table>`:'<div class="msg">Belum ada riwayat. Mulai tes pertama kamu.</div>'}</div></div></div></div>`}
+<div class="hint">PG bawaan SKD (65 / 80 / 156) mengacu pada ketentuan terakhir yang saya ketahui. Cocokkan dengan pengumuman resmi 2026. Untuk SKB isi sesuai instansi.</div></div>
+<button class="pri big" style="width:100%;margin-top:16px" onclick="start()">Mulai tes ${cfg.mode==='SKD'?'SKD lengkap':cfg.mode}</button></div>`;
+const h=LS('hist')||[];
+return `<div class="hd"><div><h1>Simulasi CAT CPNS 2026</h1><small>Bank soal: ${bank.length} soal · TWK ${cnt('TWK')} · TIU ${cnt('TIU')} · TKP ${cnt('TKP')} · SKB ${cnt('SKB')}</small></div><div class="sp"></div><button class="ico" onclick="op.modal=1;draw()">⚙ Pengaturan</button></div>
+<div class="wrap"><div class="bigs">${big('SKD','SKD','Seleksi Kompetensi Dasar · TWK, TIU, TKP',`${cfg.n.TWK+cfg.n.TIU+cfg.n.TKP} soal · ${cfg.durs.SKD} menit · maks 550`)}${big('SKB','SKB','Seleksi Kompetensi Bidang · sesuai formasi',`${cfg.n.SKB} soal · ${cfg.durs.SKB} menit`)}</div>
+${panel}<div class="card"><h2>Riwayat terakhir</h2>${h.length?`<table>${h.slice(0,6).map(r=>`<tr><td>${esc(r.tgl)}</td><td>${esc(r.mode)}</td><td><b>${r.skor}</b>/${r.maks}</td><td><span class="pill ${r.lulus?'ok':'no'}">${r.lulus?'Lulus PG':'Belum PG'}</span></td></tr>`).join('')}</table>`:'<div class="msg">Belum ada riwayat. Pilih SKD atau SKB untuk memulai.</div>'}</div></div>`}
+function modal(){if(!op.modal)return'';const bad=/^(Gagal|✘)/.test(op.test||msg);
+return `<div class="ov" onclick="if(event.target===this){op.modal=0;draw()}"><div class="mo"><div class="ph"><h2>⚙ Koneksi &amp; Bank Soal</h2><button class="gh" onclick="op.modal=0;draw()">✕</button></div>
+<label>URL Web App Apps Script (API_URL)</label><input value="${esc(cfg.api||DEFAULT_API)}" placeholder="https://script.google.com/macros/s/.../exec" onchange="cfg.api=this.value.trim();save()">
+<label>API Key (API_KEY di Code.gs)</label><input type="password" value="${esc(cfg.key)}" onchange="cfg.key=this.value.trim();save()">
+<div class="ft" style="margin-top:10px;padding-top:0;border:0"><button onclick="ping()">Tes koneksi</button><button class="gh" onclick="cfg.api='';save();draw()">Kembalikan default URL</button></div>
+${op.test?`<div class="msg ${/^✘/.test(op.test)?'e':''}">${esc(op.test)}</div>`:''}
+<div class="sect"><h3>Link Google Doc (multi bank soal)</h3>${cfg.docs.map((d,i)=>`<div class="doc"><input value="${esc(d.label)}" placeholder="Nama" onchange="cfg.docs[${i}].label=this.value;save()"><input value="${esc(d.url)}" placeholder="Link Doc" onchange="cfg.docs[${i}].url=this.value;save()"><button onclick="cfg.docs.splice(${i},1);save();draw()">✕</button></div>`).join('')||'<div class="msg">Belum ada Doc. Tambahkan link share Doc bank soal.</div>'}
+<div class="ft" style="margin-top:8px;padding-top:0;border:0"><button onclick="cfg.docs.push({label:'Doc ${cfg.docs.length+1}',url:''});save();draw()">+ Tambah Doc</button><button class="pri" onclick="sync()">Muat bank soal</button><button class="gh" onclick="bank=parse(DEMO,'Contoh');LS('bank',bank);msg='Memakai soal contoh.';draw()">Soal contoh</button></div>
+<div class="msg ${/^Gagal/.test(msg)?'e':''}">${esc(msg)||'Bank saat ini: '+bank.length+' soal.'}</div></div>
+<details class="sub"><summary>Tempel teks soal langsung</summary><textarea placeholder="#TWK&#10;Soal...&#10;A. ...&#10;Jawaban: A" onchange="cfg.paste=this.value;save()">${esc(cfg.paste)}</textarea></details></div></div>`}
+async function ping(){op.test='Menguji koneksi...';draw();try{const r=await fetch(`${API()}?action=ping&key=${encodeURIComponent(KEY())}`).then(r=>r.json());
+ op.test=r.v?(r.keyOk?`✔ Terhubung. Script versi ${r.v}, API key cocok.`:`✘ Script terhubung (versi ${r.v}) tetapi API key TIDAK sama dengan API_KEY di Code.gs.`):`✘ Script menjawab: ${r.error||'respons tak dikenal'}. Script belum versi terbaru: salin Code.gs baru, lalu Deploy > Manage deployments > pensil > New version > Deploy.`}catch(e){op.test='✘ Tidak bisa terhubung ('+e.message+'). Cek URL dan pastikan akses Web App = Anyone.'}draw()}
 async function sync(){msg='Memuat...';draw();try{let qs=[];if(cfg.paste.trim())qs.push(...parse(cfg.paste,'Tempel'));
  const ds=cfg.docs.filter(d=>d.url.trim());if(ds.length&&!API())throw new Error('URL Apps Script belum diatur (isi DEFAULT_API di index.html atau buka Lanjutan)');if(ds.length&&!KEY())throw new Error('API key belum diisi');
  for(const d of ds){const id=(d.url.match(/\/d\/([\w-]+)/)||[,d.url.trim()])[1];const r=await fetch(`${API()}?action=doc&id=${id}&key=${encodeURIComponent(KEY())}`).then(r=>r.json());if(!r.ok)throw new Error(r.error||'ditolak');qs.push(...parse(r.text,d.label))}
  if(!qs.length)throw new Error('tidak ada soal valid ditemukan, cek format');bank=qs;LS('bank',qs);msg=`Berhasil memuat ${qs.length} soal.`}catch(e){msg='Gagal: '+e.message}draw()}
 
 /* ---------- UJIAN ---------- */
-function start(){const qs=build();if(!qs.length){msg='Gagal: bank soal kosong untuk kategori ini.';draw();return}
+function start(){const qs=build();if(!qs.length){alert('Bank soal untuk kategori ini kosong. Buka ⚙ Pengaturan lalu Muat bank soal.');return}
  E={qs,ans:{},ragu:{},i:0,t:cfg.durs[cfg.mode]*60,done:0};view='exam';clearInterval(tick);tick=setInterval(()=>{E.t--;const el=$('#tm');if(el)el.textContent=mmss(Math.max(E.t,0));if(E.t<=0)finish()},1000);draw()}
 function expl(q,a){const ok=a===q.jawab;return `<div class="ex-box">
 ${q.skor?`<h4>Skor jawabanmu: ${pts(q,a)} dari ${mx(q)}</h4>`:`<h4>${a?(ok?'✔ Jawaban benar':'✘ Jawaban salah'):'Belum dijawab'}. Kunci: ${q.jawab}</h4>`}
@@ -202,6 +214,6 @@ return `<div class="hd"><div><h1>Hasil Simulasi</h1><small>CAT ${cfg.mode}</smal
 <div class="card"><h2>Rincian per kategori</h2><table><tr><th>Kategori</th><th>Skor</th><th>PG</th><th>Benar penuh</th><th>Status</th></tr>${Object.entries(R).map(([c,r])=>`<tr><td><b>${c}</b></td><td>${r.s} / ${r.m}<div class="sc"><i style="width:${r.m?r.s/r.m*100:0}%"></i></div></td><td>${cfg.pg[c]||'-'}</td><td>${r.b} / ${r.n}</td><td><span class="pill ${r.s>=(cfg.pg[c]||0)?'ok':'no'}">${r.s>=(cfg.pg[c]||0)?'Lolos':'Kurang '+((cfg.pg[c]||0)-r.s)}</span></td></tr>`).join('')}</table></div>
 <div class="card"><h2>Pembahasan</h2><div class="seg" style="margin-bottom:6px">${[['all','Semua'],['wrong','Belum penuh'],['empty','Kosong']].map(([v,t])=>`<button class="${flt===v?'on':''}" onclick="flt='${v}';draw()">${t}</button>`).join('')}</div>
 ${E.qs.map((q,i)=>({q,i,a:E.ans[i]})).filter(x=>flt==='all'||(flt==='empty'?!x.a:x.a&&pts(x.q,x.a)<mx(x.q))).map(({q,i,a})=>`<div class="rv"><span class="tag">${q.cat}</span> <b>Soal ${i+1}</b> · Jawabanmu: ${a||'-'}<div class="q">${esc(q.soal)}</div>${Object.keys(q.opt).map(k=>`<div class="o ${k===q.jawab?'ok':a===k?'no':''}" style="margin:4px 0;padding:8px 12px"><b>${k}</b><span>${esc(q.opt[k])}</span>${q.skor?`<span class="pt">+${q.skor[k]||0}</span>`:''}</div>`).join('')}${expl(q,a)}</div>`).join('')}</div></div>`}
-function draw(){const y=scrollY;$('#app').innerHTML=view==='home'?home():view==='exam'?exam():result();if(view==='home')scrollTo(0,y)}
+function draw(){const y=scrollY,m=$('.mo'),ms=m?m.scrollTop:0;$('#app').innerHTML=view==='home'?home()+modal():view==='exam'?exam():result();if(view==='home'){scrollTo(0,y);const m2=$('.mo');if(m2)m2.scrollTop=ms}}
 addEventListener('beforeunload',e=>{if(view==='exam'){e.preventDefault();e.returnValue=''}});draw();
 </script></body></html>
