@@ -192,7 +192,7 @@ ${Object.keys(q.opt).map(k=>{let c=a===k?'s':'';if(lock){if(q.skor)c=a===k?'s':'
  return `<button class="o ${c}" ${lock?'disabled':''} onclick="pick('${k}')"><b>${k}</b><span>${esc(q.opt[k])}</span>${lock&&q.skor?`<span class="pt">+${q.skor[k]||0}</span>`:''}</button>`}).join('')}
 ${lock?expl(q,a):''}
 <div class="ft"><button onclick="go(-1)" ${E.i?'':'disabled'}>← Sebelumnya</button><button onclick="E.ragu[E.i]=!E.ragu[E.i];draw()">${E.ragu[E.i]?'Batal ragu':'Ragu-ragu'}</button><div class="sp" style="flex:1"></div>
-<button class="pri" onclick="go(1)">${E.i<tot-1?'Simpan dan Lanjutkan':'Simpan'}</button><button onclick="if(confirm('Selesaikan tes sekarang? '+(tot-dn)+' soal belum dijawab.'))finish()" style="border-color:var(--no);color:var(--no)">Selesai</button></div></div></div></div>`}
+<button class="pri" onclick="go(1)">${E.i<tot-1?'Simpan dan Lanjutkan':'Simpan'}</button><button onclick="if(confirm('Selesaikan tes sekarang? ${tot-dn} soal belum dijawab.'))finish()" style="border-color:var(--no);color:var(--no)">Selesai</button></div></div></div></div>`}
 function pick(k){if(cfg.validate==='live'&&E.ans[E.i])return;E.ans[E.i]=k;draw()}
 function go(d){E.i=Math.min(E.qs.length-1,Math.max(0,E.i+d));draw()}
 
